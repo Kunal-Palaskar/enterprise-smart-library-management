@@ -1,56 +1,57 @@
-from app.models.book import Book
-from app.models.user import User
+
+import pytest
 from app.services.library_service import LibraryService
+from database.db import db
+
+
+@pytest.fixture(autouse=True)
+def reset_database():
+    db.reset()
 
 
 def setup_library():
-    library = LibraryService()
+    LibraryService.add_book("B101", "Python", "John", "111", 5)
+    LibraryService.add_user("U201", "Alice", "alice@example.com")
 
-    book = Book(1, "Python", "John", "111", 5)
-    user = User(1, "Alice", "alice@example.com")
-
-    library.add_book(book)
-    library.add_user(user)
-
-    return library, book, user
+    return db.books["B101"], db.users["U201"]
 
 
 def test_borrow_book():
-    library, book, user = setup_library()
+    book, user = setup_library()
 
-    result = library.borrow_book(1, 1)
+    success, message = LibraryService.borrow_book("U201", "B101")
 
-    assert result is True
-    assert book.available == 4
-    assert 1 in user.borrowed_books
+    assert success is True
+    assert book["available_copies"] == 4
+    assert user["active_loans"] == 1
 
 
 def test_return_book():
-    library, book, user = setup_library()
+    book, user = setup_library()
 
-    library.borrow_book(1, 1)
-    result = library.return_book(1, 1)
+    LibraryService.borrow_book("U201", "B101")
+    success, message = LibraryService.return_book("U201", "B101")
 
-    assert result is True
-    assert book.available == 5
-    assert 1 not in user.borrowed_books
+    assert success is True
+    assert book["available_copies"] == 5
+    assert user["active_loans"] == 0
 
 
 def test_borrow_unavailable_book():
-    library, book, user = setup_library()
+    book, user = setup_library()
 
-    book.available = 0
+    book["available_copies"] = 0
 
-    result = library.borrow_book(1, 1)
+    success, message = LibraryService.borrow_book("U201", "B101")
 
-    assert result is False
-    assert book.available == 0
+    assert success is False
+    assert book["available_copies"] == 0
 
 
 def test_return_not_borrowed_book():
-    library, book, user = setup_library()
+    book, user = setup_library()
 
-    result = library.return_book(1, 1)
+    success, message = LibraryService.return_book("U201", "B101")
 
-    assert result is False
-    assert book.available == 5
+    assert success is False
+    assert book["available_copies"] == 5

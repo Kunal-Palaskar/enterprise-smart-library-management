@@ -1,57 +1,164 @@
+
+from datetime import datetime, timezone
+from database.db import db
+
+
 class LibraryService:
-    def __init__(self):
-        self.books = {}
-        self.users = {}
 
-    def add_book(self, book):
-        self.books[book.book_id] = book
-        return book
+    @staticmethod
+    def add_user(user_id, name, email, role="Student"):
+        if not user_id or not name or not email:
+            return None, "User details are required"
 
-    def add_user(self, user):
-        self.users[user.user_id] = user
-        return user
+        if user_id in db.users:
+            return None, "User already exists"
 
-    def get_book(self, book_id):
-        return self.books.get(book_id)
+        user = {
+            "user_id": user_id,
+            "name": name,
+            "email": email,
+            "role": role,
+            "active_loans": 0
+        }
 
-    def get_user(self, user_id):
-        return self.users.get(user_id)
+        db.users[user_id] = user
+        return user, None
 
-    def get_all_books(self):
-        return list(self.books.values())
+    @staticmethod
+    def get_user(user_id):
+        return db.users.get(user_id)
 
-    def get_all_users(self):
-        return list(self.users.values())
+    @staticmethod
+    def get_all_users():
+        return list(db.users.values())
 
-    def borrow_book(self, user_id, book_id):
-        user = self.get_user(user_id)
-        book = self.get_book(book_id)
+    @staticmethod
+    def delete_user(user_id):
+        user = db.users.get(user_id)
 
-        if user is None or book is None:
-            return False
+        if user is None:
+            return False, "User not found"
 
-        if book.available <= 0:
-            return False
+        if user["active_loans"] > 0:
+            return False, "Cannot delete user with active loans"
 
-        if book_id in user.borrowed_books:
-            return False
+        del db.users[user_id]
+        return True, "User deleted successfully"
 
-        book.available -= 1
-        user.borrowed_books.append(book_id)
+    @staticmethod
+    def add_book(
+        book_id,
+        title,
+        author,
+        isbn,
+        total_copies=1
+    ):
+        if not all([book_id, title, author, isbn]):
+            return None, "Book details are required"
 
-        return True
+        if book_id in db.books:
+            return None, "Book already exists"
 
-    def return_book(self, user_id, book_id):
-        user = self.get_user(user_id)
-        book = self.get_book(book_id)
+        if (
+            not isinstance(total_copies, int)
+            or isinstance(total_copies, bool)
+            or total_copies < 1
+        ):
+            return None, "Total copies must be at least 1"
 
-        if user is None or book is None:
-            return False
+        book = {
+            "book_id": book_id,
+            "title": title,
+            "author": author,
+            "isbn": isbn,
+            "total_copies": total_copies,
+            "available_copies": total_copies
+        }
 
-        if book_id not in user.borrowed_books:
-            return False
+        db.books[book_id] = book
+        return book, None
 
-        book.available += 1
-        user.borrowed_books.remove(book_id)
+    @staticmethod
+    def get_book(book_id):
+        return db.books.get(book_id)
 
-        return True
+    @staticmethod
+    def search_books(query=""):
+        query = query.lower()
+
+        return [
+            book for book in db.books.values()
+            if query in book["title"].lower()
+            or query in book["author"].lower()
+            or query in book["isbn"].lower()
+        ]
+
+    @staticmethod
+    def borrow_book(user_id, book_id):
+        user = db.users.get(user_id)
+        book = db.books.get(book_id)
+
+        if user is None:
+            return False, "User not found"
+
+        if book is None:
+            return False, "Book not found"
+
+        limit = 5 if user["role"].lower() == "faculty" else 3
+
+        if user["active_loans"] >= limit:
+            return False, "Borrowing limit reached"
+
+        if book["available_copies"] <= 0:
+            return False, "Book is out of stock"
+
+        book["available_copies"] -= 1
+        user["active_loans"] += 1
+
+        loan = {
+            "loan_id": f"L-{len(db.loans) + 1:04d}",
+            "user_id": user_id,
+            "book_id": book_id,
+            "borrowed_at": datetime.now(
+                timezone.utc
+            ).isoformat(),
+            "status": "ACTIVE"
+        }
+
+        db.loans.append(loan)
+
+        return True, "Book checked out successfully"
+
+    @staticmethod
+    def return_book(user_id, book_id):
+        user = db.users.get(user_id)
+        book = db.books.get(book_id)
+
+        if user is None:
+            return False, "User not found"
+
+        if book is None:
+            return False, "Book not found"
+
+        loan = next(
+            (
+                item for item in db.loans
+                if item["user_id"] == user_id
+                and item["book_id"] == book_id
+                and item["status"] == "ACTIVE"
+            ),
+            None
+        )
+
+        if loan is None:
+            return False, "No active loan found"
+
+        loan["status"] = "RETURNED"
+        loan["returned_at"] = datetime.now(
+            timezone.utc
+        ).isoformat()
+
+        book["available_copies"] += 1
+        user["active_loans"] -= 1
+
+        return True, "Book returned successfully"
