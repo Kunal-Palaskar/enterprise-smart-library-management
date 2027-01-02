@@ -51,25 +51,18 @@ Jenkins automates these stages:
 
 ## Docker Deployment
 
-Docker image: smart-library:1.0
-
-Application port: 5001
-
-Health endpoint: /api/health
+- Docker image: smart-library:1.0
+- Application port: 5001
+- Health endpoint: /api/health
 
 ## Kubernetes Deployment
 
-Platform: Kubernetes using K3s
-
-Deployment: smart-library
-
-Service: smart-library-service
-
-Service type: NodePort
-
-NodePort: 30050
-
-Persistent storage: 1Gi PersistentVolumeClaim
+- Platform: Kubernetes using K3s
+- Deployment: smart-library
+- Service: smart-library-service
+- Service type: NodePort
+- NodePort: 30050
+- Persistent storage: 1Gi PersistentVolumeClaim
 
 ## Automated Testing Results
 
