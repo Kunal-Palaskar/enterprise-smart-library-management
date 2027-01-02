@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+    }
+
     stages {
         stage('Checkout') {
             steps {
@@ -28,14 +32,39 @@ pipeline {
                 sh 'venv/bin/pytest -v'
             }
         }
+
+        stage('Build Docker Image') {
+            steps {
+                sh 'docker build -t smart-library:1.0 .'
+            }
+        }
+
+        stage('Deploy Docker Container') {
+            steps {
+                sh '''
+                    docker rm -f smart-library || true
+
+                    docker run -d \
+                        --name smart-library \
+                        -p 5001:5000 \
+                        -v smart-library-data:/data \
+                        --restart unless-stopped \
+                        smart-library:1.0
+
+                    sleep 5
+
+                    curl --fail http://127.0.0.1:5001/api/health
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo 'Smart Library CI pipeline completed successfully.'
+            echo 'Smart Library CI/CD pipeline completed successfully!'
         }
         failure {
-            echo 'Smart Library CI pipeline failed. Check the stage logs.'
+            echo 'Pipeline failed. Check the stage logs.'
         }
     }
 }
