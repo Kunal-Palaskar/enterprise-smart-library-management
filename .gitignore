@@ -19,3 +19,8 @@ htmlcov/
 
 # System files
 .DS_Store
+
+# Runtime and database files
+instance/
+*.db
+server.log

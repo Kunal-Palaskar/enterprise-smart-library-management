@@ -22,6 +22,7 @@ class LibraryService:
         }
 
         db.users[user_id] = user
+        db.save()
         return user, None
 
     @staticmethod
@@ -43,6 +44,7 @@ class LibraryService:
             return False, "Cannot delete user with active loans"
 
         del db.users[user_id]
+        db.save()
         return True, "User deleted successfully"
 
     @staticmethod
@@ -76,6 +78,7 @@ class LibraryService:
         }
 
         db.books[book_id] = book
+        db.save()
         return book, None
 
     @staticmethod
@@ -126,6 +129,7 @@ class LibraryService:
         }
 
         db.loans.append(loan)
+        db.save()
 
         return True, "Book checked out successfully"
 
@@ -160,5 +164,6 @@ class LibraryService:
 
         book["available_copies"] += 1
         user["active_loans"] -= 1
+        db.save()
 
         return True, "Book returned successfully"

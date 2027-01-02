@@ -26,12 +26,15 @@ def get_books():
         "books": books
     })
 
+
 @api.route("/api/users", methods=["GET"])
 def get_users():
     return jsonify({
         "count": len(library.get_all_users()),
         "users": list(library.get_all_users())
     })
+
+
 @api.route("/api/books", methods=["POST"])
 def add_book():
     data = request.get_json(silent=True)
@@ -127,3 +130,19 @@ def return_book():
         return jsonify({"error": message}), 400
 
     return jsonify({"message": message}), 200
+
+
+@api.route("/api/loans", methods=["GET"])
+def get_loans():
+    from database.db import db
+
+    status = request.args.get("status", "").upper()
+    loans = db.loans
+
+    if status:
+        loans = [loan for loan in loans if loan.get("status") == status]
+
+    return jsonify({
+        "count": len(loans),
+        "loans": loans
+    })

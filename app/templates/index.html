@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Library Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .books-section {
+            max-width: 1100px;
+            margin: 55px auto;
+            padding: 25px;
+        }
+        .books-heading {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .books-heading h2 { font-size: 30px; }
+        .book-toolbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+        .book-toolbar input {
+            flex: 1;
+            min-width: 220px;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+        .book-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+        .book-item {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 4px 14px rgba(0,0,0,.05);
+        }
+        .book-item h3 { color: #1d4ed8; margin: 10px 0; }
+        .book-item p { margin: 8px 0; color: #555; }
+        .book-symbol { font-size: 32px; }
+        .book-count {
+            display: inline-block;
+            background: #dcfce7;
+            color: #166534;
+            padding: 7px 10px;
+            border-radius: 6px;
+            margin-top: 12px;
+            font-size: 13px;
+        }
+        .section-message {
+            text-align: center;
+            padding: 25px;
+            color: #555;
+        }
+        .book-total { color: #555; }
+    </style>
+</head>
+<body>
+
+<header class="navbar">
+    <div class="logo">📚 Smart Library</div>
+    <nav>
+        <a href="/">Home</a>
+        <a href="#books">Books</a>
+        <a href="/api/users">Users API</a>
+        <a href="/api/health">API Health</a>
+    </nav>
+</header>
+
+<main class="hero">
+    <div class="hero-content">
+        <p class="tagline">SMART LIBRARY MANAGEMENT SYSTEM</p>
+        <h1>Welcome to Your<br><span>Digital Library</span></h1>
+        <p class="description">
+            Manage books, users, borrowing and returns through
+            one intelligent library management platform.
+        </p>
+        <div class="buttons">
+            <a href="#books" class="btn primary">Explore Books</a>
+            <a href="/api/health" class="btn secondary">Check API Status</a>
+        </div>
+        <div class="status">
+            <span class="status-dot"></span>
+            Library Platform is Running
+        </div>
+    </div>
+
+    <div class="hero-card">
+        <div class="book-icon">📖</div>
+        <h2>Knowledge at Your Fingertips</h2>
+        <p>Discover, borrow and manage your library resources easily.</p>
+        <div class="card-footer">ENTERPRISE SMART LIBRARY</div>
+    </div>
+</main>
+
+<section class="books-section" id="books">
+    <div class="books-heading">
+        <p class="tagline">EXPLORE OUR COLLECTION</p>
+        <h2>Featured Books 📚</h2>
+        <p class="book-total" id="book-total">Loading library collection...</p>
+    </div>
+
+    <div class="book-toolbar">
+        <input
+            type="search"
+            id="book-search"
+            placeholder="Search by book title or author..."
+            aria-label="Search books"
+        >
+    </div>
+
+    <div id="book-grid" class="book-grid">
+        <p class="section-message">Loading books from the database...</p>
+    </div>
+</section>
+
+
+<section class="books-section" id="users-section">
+    <div class="books-heading">
+        <p class="tagline">MEMBER MANAGEMENT</p>
+        <h2>Library Users 👥</h2>
+        <p id="user-total">Loading users...</p>
+    </div>
+
+    <div class="book-item" style="max-width:650px;margin:0 auto 30px;">
+        <h3>Register New User</h3>
+        <form id="user-form">
+            <input id="new-user-id" placeholder="User ID (e.g. U103)" required
+                style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box;">
+            <input id="new-user-name" placeholder="Full name" required
+                style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box;">
+            <input id="new-user-email" type="email" placeholder="Email address" required
+                style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box;">
+            <select id="new-user-role"
+                style="width:100%;padding:12px;margin:8px 0;">
+                <option value="Student">Student</option>
+                <option value="Faculty">Faculty</option>
+                <option value="Admin">Admin</option>
+            </select>
+            <button type="submit" class="btn primary">Register User</button>
+        </form>
+        <p id="user-message" role="status"></p>
+    </div>
+
+    <div id="user-grid" class="book-grid">
+        <p class="section-message">Loading users...</p>
+    </div>
+
+    <div class="book-item" id="user-details"
+        style="display:none;margin-top:20px;max-width:650px;">
+        <h3>User Details</h3>
+        <pre id="user-details-content"
+            style="white-space:pre-wrap;overflow-wrap:anywhere;"></pre>
+    </div>
+</section>
+
+<footer>
+    <p>Enterprise Smart Library Management Platform | Version 1.0.0</p>
+</footer>
+
+<script>
+    let allBooks = [];
+
+    async function loadBooks() {
+        const grid = document.getElementById("book-grid");
+        const total = document.getElementById("book-total");
+
+        try {
+            const response = await fetch("/api/books");
+
+            if (!response.ok) {
+                throw new Error("Unable to load books. Server returned " + response.status);
+            }
+
+            const data = await response.json();
+            allBooks = data.books || [];
+
+            total.textContent = "Total books: " + allBooks.length;
+            displayBooks(allBooks);
+
+        } catch (error) {
+            grid.innerHTML = "";
+            const message = document.createElement("p");
+            message.className = "section-message";
+            message.textContent = error.message;
+            grid.appendChild(message);
+            total.textContent = "Library collection unavailable";
+        }
+    }
+
+    function displayBooks(books) {
+        const grid = document.getElementById("book-grid");
+        grid.innerHTML = "";
+
+        if (books.length === 0) {
+            const message = document.createElement("p");
+            message.className = "section-message";
+            message.textContent = "No matching books found.";
+            grid.appendChild(message);
+            return;
+        }
+
+        books.forEach(book => {
+            const card = document.createElement("article");
+            card.className = "book-item";
+
+            const icon = document.createElement("div");
+            icon.className = "book-symbol";
+            icon.textContent = "📘";
+
+            const title = document.createElement("h3");
+            title.textContent = book.title;
+
+            const author = document.createElement("p");
+            author.textContent = "Author: " + book.author;
+
+            const id = document.createElement("p");
+            id.textContent = "Book ID: " + book.book_id;
+
+            const copies = document.createElement("p");
+            copies.className = "book-count";
+            copies.textContent =
+                "Available: " + book.available_copies +
+                " / " + book.total_copies;
+
+            card.append(icon, title, author, id, copies);
+            grid.appendChild(card);
+        });
+    }
+
+    document.getElementById("book-search").addEventListener("input", function () {
+        const query = this.value.toLowerCase().trim();
+
+        const filteredBooks = allBooks.filter(book =>
+            book.title.toLowerCase().includes(query) ||
+            book.author.toLowerCase().includes(query)
+        );
+
+        displayBooks(filteredBooks);
+    });
+
+    loadBooks();
+</script>
+
+
+<script>
+async function loadUsers() {
+    const grid = document.getElementById("user-grid");
+    const total = document.getElementById("user-total");
+
+    try {
+        const response = await fetch("/api/users");
+        if (!response.ok) throw new Error("Could not load users");
+
+        const data = await response.json();
+        total.textContent = "Registered users: " + data.count;
+        grid.replaceChildren();
+
+        data.users.forEach(user => {
+            const card = document.createElement("article");
+            card.className = "book-item";
+
+            const name = document.createElement("h3");
+            name.textContent = user.name;
+
+            const id = document.createElement("p");
+            id.textContent = "User ID: " + user.user_id;
+
+            const email = document.createElement("p");
+            email.textContent = "Email: " + user.email;
+
+            const role = document.createElement("p");
+            role.textContent = "Role: " + user.role;
+
+            const loans = document.createElement("p");
+            loans.textContent = "Active loans: " + user.active_loans;
+
+            const button = document.createElement("button");
+            button.className = "btn secondary";
+            button.textContent = "View Details";
+            button.addEventListener("click", () => viewUser(user.user_id));
+
+            card.append(name, id, email, role, loans, button);
+            grid.appendChild(card);
+        });
+
+        if (data.users.length === 0) {
+            grid.textContent = "No registered users yet.";
+        }
+    } catch (error) {
+        total.textContent = error.message;
+    }
+}
+
+async function viewUser(userId) {
+    const panel = document.getElementById("user-details");
+    const content = document.getElementById("user-details-content");
+
+    try {
+        const response = await fetch("/api/users/" + encodeURIComponent(userId));
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load user");
+
+        content.textContent = JSON.stringify(data, null, 2);
+        panel.style.display = "block";
+        panel.scrollIntoView({ behavior: "smooth" });
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+document.getElementById("user-form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = document.getElementById("user-message");
+    const user = {
+        user_id: document.getElementById("new-user-id").value.trim(),
+        name: document.getElementById("new-user-name").value.trim(),
+        email: document.getElementById("new-user-email").value.trim(),
+        role: document.getElementById("new-user-role").value
+    };
+
+    message.textContent = "Registering user...";
+
+    try {
+        const response = await fetch("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(user)
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Registration failed");
+
+        message.textContent = "User registered successfully!";
+        document.getElementById("user-form").reset();
+        await loadUsers();
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+loadUsers();
+
+// Borrowing, returning and loan history
+async function loadLoanControls() {
+    const [usersResponse, booksResponse] = await Promise.all([
+        fetch("/api/users"),
+        fetch("/api/books")
+    ]);
+
+    if (!usersResponse.ok || !booksResponse.ok) {
+        throw new Error("Unable to load members or books.");
+    }
+
+    const usersData = await usersResponse.json();
+    const booksData = await booksResponse.json();
+
+    const userSelects = [
+        document.getElementById("borrow-user"),
+        document.getElementById("return-user")
+    ];
+
+    userSelects.forEach(select => {
+        select.replaceChildren();
+        usersData.users.forEach(user => {
+            const option = document.createElement("option");
+            option.value = user.user_id;
+            option.textContent = user.name + " (" + user.user_id + ")";
+            select.appendChild(option);
+        });
+    });
+
+    const borrowBook = document.getElementById("borrow-book");
+    const returnBook = document.getElementById("return-book");
+
+    [borrowBook, returnBook].forEach(select => {
+        select.replaceChildren();
+        booksData.books.forEach(book => {
+            const option = document.createElement("option");
+            option.value = book.book_id;
+            option.textContent =
+                book.title + " (" + book.available_copies +
+                " available) - " + book.book_id;
+            if (book.available_copies <= 0) {
+                option.disabled = true;
+            }
+            select.appendChild(option);
+        });
+    });
+}
+
+async function loadLoanHistory() {
+    const container = document.getElementById("loan-history");
+    container.textContent = "Loading loan history...";
+
+    try {
+        const response = await fetch("/api/loans");
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load loans.");
+        }
+
+        container.replaceChildren();
+
+        if (!data.loans.length) {
+            container.textContent = "No loan records found.";
+            return;
+        }
+
+        const table = document.createElement("table");
+        table.style.width = "100%";
+        table.style.borderCollapse = "collapse";
+
+        const headers = [
+            "Loan ID", "Member ID", "Book ID", "Borrowed At",
+            "Status", "Returned At"
+        ];
+
+        const head = document.createElement("tr");
+        headers.forEach(value => {
+            const th = document.createElement("th");
+            th.textContent = value;
+            th.style.padding = "10px";
+            th.style.borderBottom = "1px solid #999";
+            head.appendChild(th);
+        });
+        table.appendChild(head);
+
+        data.loans.forEach(loan => {
+            const tr = document.createElement("tr");
+            [
+                loan.loan_id,
+                loan.user_id,
+                loan.book_id,
+                loan.borrowed_at,
+                loan.status,
+                loan.returned_at || "-"
+            ].forEach(value => {
+                const td = document.createElement("td");
+                td.textContent = value == null ? "-" : String(value);
+                td.style.padding = "10px";
+                td.style.borderBottom = "1px solid #ddd";
+                tr.appendChild(td);
+            });
+            table.appendChild(tr);
+        });
+
+        container.appendChild(table);
+    } catch (error) {
+        container.textContent = error.message;
+    }
+}
+
+document.getElementById("borrow-form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = document.getElementById("loan-message");
+    message.textContent = "Processing book borrowing...";
+
+    try {
+        const response = await fetch("/api/borrow", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                user_id: document.getElementById("borrow-user").value,
+                book_id: document.getElementById("borrow-book").value
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Borrowing failed.");
+        }
+
+        message.textContent = data.message || "Book borrowed successfully!";
+        await Promise.all([
+            loadLoanControls(),
+            loadLoanHistory(),
+            loadBooks(),
+            loadUsers()
+        ]);
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+document.getElementById("return-form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = document.getElementById("loan-message");
+    message.textContent = "Processing book return...";
+
+    try {
+        const response = await fetch("/api/return", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                user_id: document.getElementById("return-user").value,
+                book_id: document.getElementById("return-book").value
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Return failed.");
+        }
+
+        message.textContent = data.message || "Book returned successfully!";
+        await Promise.all([
+            loadLoanControls(),
+            loadLoanHistory(),
+            loadBooks(),
+            loadUsers()
+        ]);
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+document.getElementById("refresh-loans").addEventListener(
+    "click", loadLoanHistory
+);
+
+loadLoanControls().catch(error => {
+    document.getElementById("loan-message").textContent = error.message;
+});
+loadLoanHistory();
+
+</script>
+
+
+<section class="books-section" id="loan-management">
+    <h2>Book Borrowing & Returns</h2>
+    <p>Borrow books, return borrowed books and view loan history.</p>
+
+    <div style="display:flex;flex-wrap:wrap;gap:25px;">
+        <form id="borrow-form">
+            <h3>Borrow a Book</h3>
+            <label for="borrow-user">Select Member</label><br>
+            <select id="borrow-user" required></select><br><br>
+            <label for="borrow-book">Select Book</label><br>
+            <select id="borrow-book" required></select><br><br>
+            <button type="submit">Borrow Book</button>
+        </form>
+
+        <form id="return-form">
+            <h3>Return a Book</h3>
+            <label for="return-user">Select Member</label><br>
+            <select id="return-user" required></select><br><br>
+            <label for="return-book">Select Book</label><br>
+            <select id="return-book" required></select><br><br>
+            <button type="submit">Return Book</button>
+        </form>
+    </div>
+
+    <p id="loan-message" role="status"></p>
+
+    <h3>Loan History</h3>
+    <button type="button" id="refresh-loans">Refresh Loan History</button>
+    <div id="loan-history"></div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smart-library
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smart-library
+  template:
+    metadata:
+      labels:
+        app: smart-library
+    spec:
+      containers:
+        - name: smart-library
+          image: smart-library:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: LIBRARY_DB_PATH
+              value: /data/library.db
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: library-secret
+                  key: secret-key
+          volumeMounts:
+            - name: library-storage
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: library-storage
+          persistentVolumeClaim:
+            claimName: library-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: library-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
