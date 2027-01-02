@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: smart-library
-          image: smart-library:latest
+          image: smart-library:1.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
