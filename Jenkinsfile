@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -35,7 +36,11 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t smart-library:1.0 .'
+                sh '''
+                    docker build \
+                      -t smart-library:1.0 \
+                      -t smart-library:${BUILD_NUMBER} .
+                '''
             }
         }
 
@@ -52,8 +57,15 @@ pipeline {
                         smart-library:1.0
 
                     sleep 5
-
                     curl --fail http://127.0.0.1:5001/api/health
+                '''
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh '''
+                    sudo /usr/local/sbin/deploy-smart-library-k8s ${BUILD_NUMBER}
                 '''
             }
         }
@@ -61,7 +73,7 @@ pipeline {
 
     post {
         success {
-            echo 'Smart Library CI/CD pipeline completed successfully!'
+            echo 'Smart Library CI/CD and Kubernetes deployment completed successfully!'
         }
         failure {
             echo 'Pipeline failed. Check the stage logs.'
